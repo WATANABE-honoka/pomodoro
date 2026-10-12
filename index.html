@@ -1,0 +1,135 @@
+<!doctype html><html lang="ja"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="ポモドーロ"><meta name="theme-color" content="#f6f7f9">
+<link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="icon-180.png">
+<title>ポモドーロ学習タイマー</title>
+<style>
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+body{margin:0;font:15px/1.4 -apple-system,"Hiragino Sans","Yu Gothic UI",sans-serif;background:#f6f7f9;color:#202124;padding-top:env(safe-area-inset-top)}
+main{padding:12px 12px calc(72px + env(safe-area-inset-bottom))}
+nav{position:fixed;bottom:0;left:0;right:0;display:flex;background:#fff;border-top:1px solid #ddd;padding-bottom:env(safe-area-inset-bottom)}
+nav button{flex:1;border:0;background:none;padding:13px 0;font-size:13px;color:#777}nav .on{color:#1a73e8;font-weight:700}
+button,select,input,textarea{font:inherit}
+.b{border:1px solid #ccc;background:#fff;border-radius:8px;padding:8px 12px}.p{background:#1a73e8;color:#fff;border-color:#1a73e8}
+.row{display:flex;gap:8px;align-items:center;margin:8px 0;flex-wrap:wrap}.sp{justify-content:space-between}.c{text-align:center}.g{color:#80868b;font-size:13px}
+select,input,textarea{padding:8px;border:1px solid #ccc;border-radius:8px;width:100%;background:#fff}input[type=checkbox]{width:auto}
+.row select{flex:1;width:auto}label{display:block;margin:8px 0;font-size:13px}
+.bn{display:inline-block;color:#fff;border-radius:8px;padding:4px 18px;font-weight:700;margin-top:14px}
+#tm{font-size:78px;font-weight:700;font-variant-numeric:tabular-nums;line-height:1.1}
+.pb{height:8px;background:#e0e0e0;border-radius:4px;margin:8px 8%;overflow:hidden}.pb i{display:block;height:100%}
+.st{display:flex;gap:3px;justify-content:center;margin:10px 0}.st i{font-style:normal;font-size:11px;background:#e8eaed;border-radius:4px;padding:5px 0;width:11.5%}
+.big{width:70%;font-size:20px;font-weight:700;padding:14px;margin:10px 0}
+.seg{display:flex}.seg button{border:1px solid #ccc;background:#fff;padding:6px 12px}.seg .on{background:#1a73e8;color:#fff}
+.gh,.gw{display:flex}.gh i,.hr{width:34px;flex:none}.gh b{flex:1;text-align:center;font-size:11px;color:#70757a;font-weight:400}
+.gh span{display:block;font-size:16px;color:#202124}.gh .t span{background:#1a73e8;color:#fff;border-radius:50%;width:26px;margin:auto}
+.gb{overflow-y:auto;height:calc(100dvh - 215px);background:#fff;border-top:1px solid #ddd}.gw{height:1152px}
+.hr i{display:block;height:48px;font-size:10px;color:#80868b;font-style:normal;text-align:right;padding-right:4px;margin-top:-6px}.hr i:first-child{margin:0}
+.col{flex:1;position:relative;border-left:1px solid #ddd;background:repeating-linear-gradient(#fff 0 47px,#e4e4e4 47px 48px)}
+.ev{position:absolute;color:#fff;font-size:10px;line-height:1.2;overflow:hidden;border:1px solid #fff;border-radius:4px;padding:1px 2px}
+.wk{display:grid;grid-template-columns:repeat(7,1fr);gap:1px;background:#ddd;text-align:center;font-size:11px}.wk>div{background:#fff}
+.mc{min-height:76px;padding:2px;overflow:hidden;text-align:left}.mc.o{color:#aaa}.mc.t span{background:#1a73e8;color:#fff;border-radius:50%;padding:0 5px}
+.mc em{display:block;font-style:normal;color:#fff;font-size:9px;border-radius:3px;margin-top:1px;padding:0 2px;white-space:nowrap;overflow:hidden}
+.br{margin:10px 0}.bar{height:18px;background:#eee;border-radius:4px}.bar i{display:block;height:100%;border-radius:4px}
+#md{display:none;position:fixed;inset:0;background:#0006;align-items:flex-end;z-index:9}#md.on{display:flex}
+.sh{background:#fff;width:100%;padding:16px 16px calc(16px + env(safe-area-inset-bottom));border-radius:16px 16px 0 0}
+</style></head><body><main id="v"></main>
+<nav><button data-a="tab" data-v="timer">タイマー</button><button data-a="tab" data-v="cal">カレンダー</button><button data-a="tab" data-v="st">グラフ</button><button data-a="tab" data-v="data">データ</button></nav>
+<div id="md"></div><input type="file" id="fl" accept=".json,application/json" hidden data-c="fl">
+<script>
+const K='pomo_data',S='pomo_state',SPM=60,$=s=>document.querySelector(s),p=n=>String(n).padStart(2,'0');
+const ld=(k,d)=>{try{return Object.assign(d,JSON.parse(localStorage[k]))}catch(e){return d}},sv=(k,o)=>{try{localStorage[k]=JSON.stringify(o)}catch(e){}};
+const DS={mute:false,auto_next:false,last_subject:''};
+let D=ld(K,{subjects:[],records:[],colors:{},deleted:[],settings:{}});D.settings=Object.assign({},DS,D.settings);
+const PH=[['s',25],['b',5],['s',25],['b',5],['s',25],['b',5],['s',25],['l',20]],NM={s:'勉強',b:'休憩',l:'長い休憩'},CL={s:'#d9534f',b:'#3c9d8f',l:'#3d7ab5'};
+const PAL=['#039be5','#d50000','#33b679','#8e24aa','#f4511e','#0b8043','#3f51b5','#e67c73','#616161','#795548'];
+let T=ld(S,{idx:0,run:false,dl:0,rem:1500,seg:null,subj:null}),tab='timer',C={m:'week',d:new Date()},Z={m:'day',d:new Date()},AC,WL;
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'})[c]);
+const iso=d=>ky(d)+'T'+hm(d)+':'+p(d.getSeconds()),ky=d=>d.getFullYear()+'-'+p(d.getMonth()+1)+'-'+p(d.getDate()),hm=d=>p(d.getHours())+':'+p(d.getMinutes());
+const pd=s=>{const m=String(s).match(/\d+/g).map(Number);return new Date(m[0],m[1]-1,m[2],m[3]||0,m[4]||0,m[5]||0)},dk=s=>pd(s+'T00:00');
+const md=d=>new Date(d.getFullYear(),d.getMonth(),d.getDate()),ad=(d,n)=>new Date(d.getFullYear(),d.getMonth(),d.getDate()+n);
+const dur=s=>{let m=Math.round(s/60),h=Math.floor(m/60);m%=60;return h?(m?h+'時間'+m+'分':h+'時間'):m+'分'};
+const col=n=>D.colors[n]||(D.colors[n]=PAL[Object.keys(D.colors).length%PAL.length]);
+const ov=(a,b)=>D.records.map(r=>({r,s:pd(r.start),e:pd(r.end)})).filter(x=>x.s<b&&x.e>a).sort((x,y)=>x.s-y.s);
+const sec=i=>PH[i][1]*SPM,rem=()=>T.run?Math.max(0,(T.dl-Date.now())/1000):T.rem;
+function addRec(sj,s,e){D.records.push({id:Math.random().toString(36).slice(2,14),subject:sj,start:iso(s),end:iso(e),mod:iso(new Date())});if(!D.subjects.includes(sj))D.subjects.push(sj);sv(K,D)}
+function merge(o){let n=0,u=0;const del=new Set([...(D.deleted||[]),...(o.deleted||[])]),m=new Map(D.records.map(r=>[r.id,r]));D.deleted=[...del];
+(o.records||[]).forEach(r=>{if(!r||!r.id||!r.start||!r.end||!r.subject||del.has(r.id))return;const x=m.get(r.id);if(!x){m.set(r.id,r);n++}else if((r.mod||'')>(x.mod||'')){m.set(r.id,r);u++}});
+D.records=[...m.values()].filter(r=>!del.has(r.id));(o.subjects||[]).forEach(s=>{if(!D.subjects.includes(s))D.subjects.push(s)});
+Object.entries(o.colors||{}).forEach(([k,v])=>{if(!D.colors[k])D.colors[k]=v});sv(K,D);return[n,u]}
+function imp(t){try{const o=JSON.parse(t);if(!o||!Array.isArray(o.records))throw 0;const[n,u]=merge(o);alert('インポート完了: 追加 '+n+'件 / 更新 '+u+'件');R()}catch(e){alert('読み込めませんでした。PC版または本アプリで書き出したJSONを指定してください。')}}
+// ---- timer
+function unlock(){try{AC=AC||new(window.AudioContext||window.webkitAudioContext)();AC.resume()}catch(e){}}
+function beep(){if(!AC)return;[[784,0],[988,.2],[1175,.4]].forEach(([f,t])=>{const o=AC.createOscillator(),g=AC.createGain(),s=AC.currentTime+t;o.frequency.value=f;o.connect(g);g.connect(AC.destination);g.gain.setValueAtTime(.3,s);g.gain.exponentialRampToValueAtTime(.001,s+.35);o.start(s);o.stop(s+.4)})}
+async function wake(on){try{if(on&&'wakeLock'in navigator&&!WL){WL=await navigator.wakeLock.request('screen');WL.onrelease=()=>WL=null}else if(!on&&WL){WL.release();WL=null}}catch(e){}}
+function closeSeg(end){if(T.seg){const s=pd(T.seg),e=end||new Date();if((e-s)/1000>=10)addRec(T.subj,s,e);T.seg=null}}
+function start(){if(T.run)return;if(PH[T.idx][0]=='s'){const s=D.settings.last_subject;if(!s){alert('先に科目を選択(または追加)してください');return}T.seg=iso(new Date());T.subj=s}
+T.dl=Date.now()+T.rem*1000;T.run=true;sv(S,T);unlock();wake(1)}
+function pause(){if(!T.run)return;T.rem=rem();T.run=false;closeSeg();sv(S,T);wake(0)}
+function adv(){T.idx=(T.idx+1)%8;T.rem=sec(T.idx)}
+function finish(){const k=PH[T.idx][0],late=Date.now()-T.dl;T.run=false;closeSeg(new Date(T.dl));adv();sv(S,T);wake(0);if(late<3000&&D.settings.auto_next)start();
+const n=PH[T.idx],msg=k=='s'?'勉強おつかれさま! 次は'+NM[n[0]]+n[1]+'分':k=='b'?'休憩おわり。次の勉強を始めましょう':'1セット完了!';
+if(!D.settings.mute)beep();navigator.vibrate&&navigator.vibrate([300,100,300]);
+$('#md').innerHTML='<div class="sh c"><h3>'+msg+'</h3><div class="row" style="justify-content:center">'+(T.run?'':'<button class="b p" data-a="nxt">次を開始</button>')+'<button class="b" data-a="cx">閉じる</button></div></div>';$('#md').className='on';R()}
+function ui(){if(tab!='timer'||!$('#tm'))return;const k=PH[T.idx],q=rem(),r=Math.ceil(q),c=CL[k[0]],t=p(r/60|0)+':'+p(r%60);
+$('#tm').textContent=t;$('#tm').style.color=c;$('#bn').textContent=NM[k[0]]+' ('+(T.idx+1)+'/8)';$('#bn').style.background=c;$('#pg').style.width=(1-q/sec(T.idx))*100+'%';$('#pg').style.background=c;
+$('#go').textContent=T.run?'一時停止':q<sec(T.idx)-.5?'再開':'開始';document.title=t+' '+NM[k[0]]}
+setInterval(()=>{if(T.run&&rem()<=0)finish();ui()},250);
+document.addEventListener('visibilitychange',()=>{if(T.run&&!document.hidden)wake(1)});
+function vTm(){const k=PH[T.idx],n=PH[(T.idx+1)%8],a=md(new Date()),b=ad(a,1),td=ov(a,b).reduce((s,o)=>s+(Math.min(o.e,b)-Math.max(o.s,a))/1000,0),dis=T.run?' disabled':'';
+return '<div class="row"><select data-c="sj"'+dis+'><option value="">科目を選択</option>'+D.subjects.map(x=>'<option'+(x==D.settings.last_subject?' selected':'')+'>'+esc(x)+'</option>').join('')+'</select><button class="b" data-a="addS"'+dis+'>追加</button><button class="b" data-a="delS"'+dis+'>削除</button></div>'+
+'<div class="c"><div id="bn" class="bn"></div><div id="tm"></div><div class="pb"><i id="pg"></i></div><p class="g">次: '+NM[n[0]]+' '+n[1]+'分</p><div class="st">'+PH.map((x,i)=>'<i style="'+(i==T.idx?'background:'+CL[x[0]]+';color:#fff':i<T.idx?'background:#cfd8dc;color:#fff':'')+'">'+x[1]+'</i>').join('')+'</div>'+
+'<button id="go" class="b p big" data-a="go"></button><div class="row" style="justify-content:center"><button class="b" data-a="skip">スキップ</button><button class="b" data-a="reset">リセット</button></div>'+
+'<div class="row" style="justify-content:center"><label><input type="checkbox" data-c="mu"'+(D.settings.mute?' checked':'')+'> 消音モード</label><label><input type="checkbox" data-c="au"'+(D.settings.auto_next?' checked':'')+'> 次を自動開始</label></div><b>今日の勉強時間: '+dur(td)+'</b><p class="g">画面を開いたままにしてください(開始中は画面が消えません)。スペースキーでも開始/停止できます。</p></div>'}
+// ---- calendar
+function lay(sg){const out=[];let cl=[],end=0;const fl=()=>{const L=[];cl.forEach(g=>{let i=L.findIndex(x=>g.s>=x);if(i<0){i=L.length;L.push(0)}L[i]=g.e;g.l=i});cl.forEach(g=>g.n=L.length);out.push(...cl);cl=[]};
+sg.forEach(g=>{if(cl.length&&g.s>=end)fl();cl.push(g);end=cl.length==1?g.e:Math.max(end,g.e)});fl();return out}
+function seg(list,cur,a,v){return '<div class="seg">'+list.map(([k,l])=>'<button class="'+(k==cur?'on':'')+'" data-a="'+a+'" data-v="'+k+'">'+l+'</button>').join('')+'</div>'}
+function vCal(){const m=C.m,d=C.d,td=ky(new Date);let t,body;
+if(m=='month'){const f=new Date(d.getFullYear(),d.getMonth(),1),s0=ad(f,-f.getDay()),n=Math.ceil((f.getDay()+new Date(d.getFullYear(),d.getMonth()+1,0).getDate())/7)*7;t=d.getFullYear()+'年'+(d.getMonth()+1)+'月';
+body='<div class="wk">'+[...'日月火水木金土'].map(x=>'<div>'+x+'</div>').join('')+'</div><div class="wk">'+[...Array(n)].map((_,i)=>{const x=ad(s0,i),l=ov(x,ad(x,1));
+return '<div class="mc'+(x.getMonth()!=d.getMonth()?' o':'')+(ky(x)==td?' t':'')+'" data-a="cd" data-v="'+ky(x)+'"><span>'+x.getDate()+'</span>'+l.slice(0,3).map(o=>'<em style="background:'+col(o.r.subject)+'">'+esc(o.r.subject)+'</em>').join('')+(l.length>3?'<small>+'+(l.length-3)+'</small>':'')+'</div>'}).join('')+'</div>'}
+else{const days=m=='day'?[md(d)]:[...Array(7)].map((_,i)=>ad(d,i-d.getDay()));t=m=='day'?ky(d).replace(/-/g,'/')+'('+'日月火水木金土'[d.getDay()]+')':days[0].getFullYear()+'年'+(days[0].getMonth()+1)+'月';
+body='<div class="gh"><i></i>'+days.map(x=>'<b class="'+(ky(x)==td?'t':'')+'" data-a="cd" data-v="'+ky(x)+'">'+'日月火水木金土'[x.getDay()]+'<span>'+x.getDate()+'</span></b>').join('')+'</div><div class="gb" id="gb"><div class="gw"><div class="hr">'+[...Array(24)].map((_,i)=>'<i>'+(i?i+':00':'')+'</i>').join('')+'</div>'+
+days.map(x=>{const a=md(x),b=ad(x,1),sg=ov(a,b).map(o=>({o,s:(Math.max(o.s,a)-a)/6e4,e:(Math.min(o.e,b)-a)/6e4}));
+return '<div class="col" data-a="cl" data-v="'+ky(x)+'">'+lay(sg).map(g=>'<div class="ev" data-a="ed" data-v="'+g.o.r.id+'" style="top:'+g.s*.8+'px;height:'+Math.max(g.e-g.s,15)*.8+'px;left:'+g.l/g.n*100+'%;width:'+100/g.n+'%;background:'+col(g.o.r.subject)+'">'+esc(g.o.r.subject)+'<br>'+hm(g.o.s)+'</div>').join('')+'</div>'}).join('')+'</div></div>'}
+return '<div class="row sp">'+seg([['month','月'],['week','週'],['day','日']],m,'cm')+'<button class="b p" data-a="add">＋ 追加</button></div><div class="row sp"><button class="b" data-a="cn" data-v="-1">‹</button><b>'+t+'</b><button class="b" data-a="cn" data-v="1">›</button><button class="b" data-a="ct">今日</button></div>'+body}
+function sheet(r,s,e){if(r){s=pd(r.start);e=pd(r.end)}const f=x=>ky(x)+'T'+hm(x);
+$('#md').innerHTML='<div class="sh"><h3>'+(r?'記録を編集':'記録を追加')+'</h3><label>科目<input id="f1" list="dl" value="'+esc(r?r.subject:D.settings.last_subject)+'"></label><datalist id="dl">'+D.subjects.map(x=>'<option value="'+esc(x)+'">').join('')+'</datalist><label>開始<input id="f2" type="datetime-local" value="'+f(s)+'"></label><label>終了<input id="f3" type="datetime-local" value="'+f(e)+'"></label><div class="row"><button class="b p" data-a="save" data-v="'+(r?r.id:'')+'">保存</button>'+(r?'<button class="b" data-a="del" data-v="'+r.id+'">削除</button>':'')+'<button class="b" data-a="cx">閉じる</button></div></div>';$('#md').className='on'}
+// ---- stats
+function vSt(){const y=Z.d.getFullYear(),mo=Z.d.getMonth();let a,b,t;
+if(Z.m=='day'){a=md(Z.d);b=ad(a,1);t=ky(a)}else if(Z.m=='week'){a=ad(Z.d,-Z.d.getDay());b=ad(a,7);t=ky(a)+' 〜 '+ky(ad(a,6))}
+else if(Z.m=='month'){a=new Date(y,mo,1);b=new Date(y,mo+1,1);t=y+'年'+(mo+1)+'月'}else if(Z.m=='year'){a=new Date(y,0,1);b=new Date(y+1,0,1);t=y+'年'}else{a=new Date(1900,0,1);b=new Date(3000,0,1);t='今までの累計'}
+const tot={};ov(a,b).forEach(o=>{tot[o.r.subject]=(tot[o.r.subject]||0)+(Math.min(o.e,b)-Math.max(o.s,a))/1000});
+const it=Object.entries(tot).filter(x=>x[1]>0).sort((x,y)=>y[1]-x[1]),mx=it.length?it[0][1]:1,sum=it.reduce((s,x)=>s+x[1],0);
+return seg([['day','日'],['week','週'],['month','月'],['year','年'],['all','累計']],Z.m,'sm')+(Z.m=='all'?'':'<div class="row sp"><button class="b" data-a="sn" data-v="-1">‹</button><b>'+t+'</b><button class="b" data-a="sn" data-v="1">›</button><button class="b" data-a="stt">今日</button></div>')+
+'<h3>'+(Z.m=='all'?t+'　':'')+'合計 '+dur(sum)+'</h3>'+(it.length?it.map(([k,v])=>'<div class="br"><div class="row sp" style="margin:0"><span>'+esc(k)+'</span><b>'+dur(v)+'</b></div><div class="bar"><i style="width:'+v/mx*100+'%;background:'+col(k)+'"></i></div></div>').join(''):'<p class="g">この期間の記録はありません</p>')}
+// ---- data
+function vDt(){return '<h3>PC版とデータをやり取りする</h3><p class="g">PC版と同じJSON形式です。インポートは「統合」なので、記録が重複せず、新しい編集と削除が反映されます。PC版のメニュー「データ」からも同様に操作できます。</p>'+
+'<div class="row"><button class="b p" data-a="exp">書き出す(保存/共有)</button><button class="b" data-a="copy">コピー</button></div><div class="row"><button class="b" data-a="impf">ファイルから読み込む</button></div><textarea id="ta" rows="3" placeholder="コピーしたJSONを貼り付け"></textarea><div class="row"><button class="b" data-a="impt">貼り付けから読み込む</button></div>'+
+'<p class="g">記録 '+D.records.length+' 件 / 科目 '+D.subjects.length+' 件(この端末のSafariに保存されています)</p><div class="row"><button class="b" data-a="wipe">全データを削除</button></div>'}
+// ---- actions
+const A={tab:v=>{tab=v;R()},go:()=>{T.run?pause():start();R()},nxt:()=>{$('#md').className='';start();R()},cx:()=>{$('#md').className=''},
+skip:()=>{if(T.run){T.run=false;wake(0)}closeSeg();adv();sv(S,T);R()},reset:()=>{if(confirm('最初に戻しますか?')){T.run=false;wake(0);closeSeg();T.idx=0;T.rem=sec(0);sv(S,T);R()}},
+addS:()=>{const n=(prompt('科目名')||'').trim();if(n){if(!D.subjects.includes(n))D.subjects.push(n);D.settings.last_subject=n;sv(K,D);R()}},
+delS:()=>{const n=D.settings.last_subject;if(n&&confirm('「'+n+'」を科目リストから削除しますか?(記録は残ります)')){D.subjects=D.subjects.filter(x=>x!=n);D.settings.last_subject=D.subjects[0]||'';sv(K,D);R()}},
+cm:v=>{C.m=v;R()},cn:v=>{v=+v;const d=C.d;C.d=C.m=='day'?ad(d,v):C.m=='week'?ad(d,7*v):new Date(d.getFullYear(),d.getMonth()+v,1);R()},ct:()=>{C.d=new Date();R()},cd:v=>{C.d=dk(v);C.m='day';R()},
+add:()=>{const n=new Date();n.setSeconds(0);sheet(null,new Date(n-36e5),n)},ed:v=>sheet(D.records.find(r=>r.id==v)),
+cl:(v,e)=>{const r=e.target.closest('.col').getBoundingClientRect(),s=new Date(dk(v).getTime()+Math.floor((e.clientY-r.top)/.8/30)*18e5);sheet(null,s,new Date(Math.min(s.getTime()+36e5,dk(v).getTime()+864e5-6e4)))},
+save:v=>{const sj=$('#f1').value.trim(),s=pd($('#f2').value||'x'),e=pd($('#f3').value||'x');if(!sj||isNaN(s)||isNaN(e)||e<=s){alert('科目と日時を正しく入力してください(終了は開始より後)');return}
+if(v){const r=D.records.find(x=>x.id==v);Object.assign(r,{subject:sj,start:iso(s),end:iso(e),mod:iso(new Date())});if(!D.subjects.includes(sj))D.subjects.push(sj);sv(K,D)}else addRec(sj,s,e);$('#md').className='';R()},
+del:v=>{if(confirm('削除しますか?')){D.deleted.push(v);D.records=D.records.filter(r=>r.id!=v);sv(K,D);$('#md').className='';R()}},
+sm:v=>{Z.m=v;R()},sn:v=>{v=+v,d=Z.d;Z.d=Z.m=='day'?ad(d,v):Z.m=='week'?ad(d,7*v):Z.m=='month'?new Date(d.getFullYear(),d.getMonth()+v,1):new Date(d.getFullYear()+v,0,1);R()},stt:()=>{Z.d=new Date();R()},
+exp:async()=>{const f=new File([JSON.stringify(D,null,1)],'pomodoro_data.json',{type:'application/json'});if(navigator.canShare&&navigator.canShare({files:[f]})){try{await navigator.share({files:[f]});return}catch(e){if(e.name=='AbortError')return}}const a=document.createElement('a');a.href=URL.createObjectURL(f);a.download=f.name;a.click()},
+copy:()=>navigator.clipboard.writeText(JSON.stringify(D)).then(()=>alert('コピーしました'),()=>alert('コピーできませんでした')),impf:()=>$('#fl').click(),impt:()=>imp($('#ta').value),
+wipe:()=>{if(confirm('この端末の全データを削除します。よろしいですか?')){D={subjects:[],records:[],colors:{},deleted:[],settings:Object.assign({},DS)};T={idx:0,run:false,dl:0,rem:sec(0),seg:null,subj:null};sv(K,D);sv(S,T);R()}}};
+const CH={sj:e=>{D.settings.last_subject=e.value;sv(K,D)},mu:e=>{D.settings.mute=e.checked;sv(K,D)},au:e=>{D.settings.auto_next=e.checked;sv(K,D)},fl:e=>{const f=e.files[0];if(f)f.text().then(imp);e.value=''}};
+document.addEventListener('click',e=>{const a=e.target.closest('[data-a]');if(a){A[a.dataset.a](a.dataset.v,e);if(a.tagName=='BUTTON')a.blur()}});
+document.addEventListener('change',e=>{const c=e.target.dataset.c;if(c)CH[c](e.target)});
+document.addEventListener('pointerdown',unlock);
+document.addEventListener('keydown',e=>{if(e.code=='Space'&&!/INPUT|SELECT|TEXTAREA/.test(e.target.tagName)&&$('#md').className!='on'){e.preventDefault();A.go()}});
+function R(){$('#v').innerHTML=({timer:vTm,cal:vCal,st:vSt,data:vDt})[tab]();document.querySelectorAll('nav button').forEach(b=>b.className=b.dataset.v==tab?'on':'');
+if(tab=='cal'&&C.m!='month'){const g=$('#gb');if(g)g.scrollTop=(ky(C.d)==ky(new Date)?Math.max(0,new Date().getHours()-1):7)*48}ui()}
+if('serviceWorker'in navigator&&location.protocol.startsWith('http'))navigator.serviceWorker.register('sw.js');
+R();
+</script></body></html>
