@@ -105,9 +105,25 @@ const it=Object.entries(tot).filter(x=>x[1]>0).sort((x,y)=>y[1]-x[1]),mx=it.leng
 return seg([['day','日'],['week','週'],['month','月'],['year','年'],['all','累計']],Z.m,'sm')+(Z.m=='all'?'':'<div class="row sp"><button class="b" data-a="sn" data-v="-1">‹</button><b>'+t+'</b><button class="b" data-a="sn" data-v="1">›</button><button class="b" data-a="stt">今日</button></div>')+
 '<h3>'+(Z.m=='all'?t+'　':'')+'合計 '+dur(sum)+'</h3>'+(it.length?it.map(([k,v])=>'<div class="br"><div class="row sp" style="margin:0"><span>'+esc(k)+'</span><b>'+dur(v)+'</b></div><div class="bar"><i style="width:'+v/mx*100+'%;background:'+col(k)+'"></i></div></div>').join(''):'<p class="g">この期間の記録はありません</p>')}
 // ---- data
-function vDt(){return '<h3>PC版とデータをやり取りする</h3><p class="g">PC版と同じJSON形式です。インポートは「統合」なので、記録が重複せず、新しい編集と削除が反映されます。PC版のメニュー「データ」からも同様に操作できます。</p>'+
+function vDt(){return '<h3>自動同期 (GitHub Gist)</h3><p class="g">PC版と同じトークンを入れると、ボタン1つで最新の記録を統合できます。起動時にも自動で同期します。</p><input id="tk" type="password" placeholder="'+(Y.token?'設定済み(変更するときだけ入力)':'GitHubトークン ghp_…')+'"><div class="row"><button class="b p" data-a="tksave">保存して同期</button><button class="b" data-a="syncnow">今すぐ同期</button><button class="b" data-a="tkdel">解除</button></div><p id="ss" class="g">'+SS+'</p><h3>ファイルで手動のやり取り</h3><p class="g">PC版と同じJSON形式です。インポートは「統合」なので、記録が重複せず、新しい編集と削除が反映されます。PC版のメニュー「データ」からも同様に操作できます。</p>'+
 '<div class="row"><button class="b p" data-a="exp">書き出す(保存/共有)</button><button class="b" data-a="copy">コピー</button></div><div class="row"><button class="b" data-a="impf">ファイルから読み込む</button></div><textarea id="ta" rows="3" placeholder="コピーしたJSONを貼り付け"></textarea><div class="row"><button class="b" data-a="impt">貼り付けから読み込む</button></div>'+
 '<p class="g">記録 '+D.records.length+' 件 / 科目 '+D.subjects.length+' 件(この端末のSafariに保存されています)</p><div class="row"><button class="b" data-a="wipe">全データを削除</button></div>'}
+// ---- sync
+const SY='pomo_sync',SF='pomodoro_sync.json';let Y=ld(SY,{token:'',gid:''}),SS='',syncing=0,LS=0;
+const setSt=t=>{SS=t;const e=$('#ss');if(e)e.textContent=t};
+const gh=(m,u,b)=>fetch('https://api.github.com'+u,{method:m,headers:{Authorization:'Bearer '+Y.token,Accept:'application/vnd.github+json','Content-Type':'application/json'},body:b?JSON.stringify(b):undefined}).then(r=>{if(!r.ok)throw new Error(r.status);return r.json()});
+const sk=d=>JSON.stringify([(d.records||[]).map(r=>JSON.stringify(r,Object.keys(r).sort())).sort(),[...(d.deleted||[])].sort(),[...(d.subjects||[])].sort()]);
+async function sync(silent){if(!Y.token){if(!silent)alert('先にトークンを設定してください');return}if(syncing)return;syncing=1;LS=Date.now();setSt('同期中…');
+try{let gid=Y.gid,remote=null,n=0,u=0;
+if(!gid){const g=(await gh('GET','/gists?per_page=100')).find(x=>x.files&&x.files[SF]);if(g)gid=g.id}
+if(gid){const f=(await gh('GET','/gists/'+gid)).files[SF];if(f)remote=JSON.parse(f.content)}
+if(remote)[n,u]=merge(remote);
+const body={subjects:D.subjects,records:D.records,colors:D.colors,deleted:D.deleted};let up=0;
+if(!remote||sk(remote)!=sk(body)){const files={[SF]:{content:JSON.stringify(body)}};gid=(await(gid?gh('PATCH','/gists/'+gid,{files}):gh('POST','/gists',{description:'pomodoro-sync',public:false,files}))).id;up=1}
+Y.gid=gid;sv(SY,Y);setSt('同期完了 '+new Date().toLocaleTimeString().slice(0,5)+'(この端末に追加 '+n+'件/更新 '+u+'件'+(up?'、クラウドへ保存':'')+')');if(n||u||!silent)R()
+}catch(e){setSt('同期に失敗: '+(e.message=='401'?'トークンが正しくありません':e.message=='404'||e.message=='403'?'トークンの gist 権限を確認してください':e.message))}
+syncing=0}
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&Y.token&&Date.now()-LS>6e4)sync(1)});
 // ---- actions
 const A={tab:v=>{tab=v;R()},go:()=>{T.run?pause():start();R()},nxt:()=>{$('#md').className='';start();R()},cx:()=>{$('#md').className=''},
 skip:()=>{if(T.run){T.run=false;wake(0)}closeSeg();adv();sv(S,T);R()},reset:()=>{if(confirm('最初に戻しますか?')){T.run=false;wake(0);closeSeg();T.idx=0;T.rem=sec(0);sv(S,T);R()}},
@@ -120,6 +136,7 @@ save:v=>{const sj=$('#f1').value.trim(),s=pd($('#f2').value||'x'),e=pd($('#f3').
 if(v){const r=D.records.find(x=>x.id==v);Object.assign(r,{subject:sj,start:iso(s),end:iso(e),mod:iso(new Date())});if(!D.subjects.includes(sj))D.subjects.push(sj);sv(K,D)}else addRec(sj,s,e);$('#md').className='';R()},
 del:v=>{if(confirm('削除しますか?')){D.deleted.push(v);D.records=D.records.filter(r=>r.id!=v);sv(K,D);$('#md').className='';R()}},
 sm:v=>{Z.m=v;R()},sn:v=>{v=+v,d=Z.d;Z.d=Z.m=='day'?ad(d,v):Z.m=='week'?ad(d,7*v):Z.m=='month'?new Date(d.getFullYear(),d.getMonth()+v,1):new Date(d.getFullYear()+v,0,1);R()},stt:()=>{Z.d=new Date();R()},
+tksave:()=>{const v=$('#tk').value.trim();if(v&&v!=Y.token){Y.token=v;Y.gid=''}sv(SY,Y);sync()},syncnow:()=>sync(),tkdel:()=>{if(confirm('同期を解除しますか?(データは消えません)')){Y={token:'',gid:''};sv(SY,Y);SS='';R()}},
 exp:async()=>{const f=new File([JSON.stringify(D,null,1)],'pomodoro_data.json',{type:'application/json'});if(navigator.canShare&&navigator.canShare({files:[f]})){try{await navigator.share({files:[f]});return}catch(e){if(e.name=='AbortError')return}}const a=document.createElement('a');a.href=URL.createObjectURL(f);a.download=f.name;a.click()},
 copy:()=>navigator.clipboard.writeText(JSON.stringify(D)).then(()=>alert('コピーしました'),()=>alert('コピーできませんでした')),impf:()=>$('#fl').click(),impt:()=>imp($('#ta').value),
 wipe:()=>{if(confirm('この端末の全データを削除します。よろしいですか?')){D={subjects:[],records:[],colors:{},deleted:[],settings:Object.assign({},DS)};T={idx:0,run:false,dl:0,rem:sec(0),seg:null,subj:null};sv(K,D);sv(S,T);R()}}};
@@ -131,5 +148,5 @@ document.addEventListener('keydown',e=>{if(e.code=='Space'&&!/INPUT|SELECT|TEXTA
 function R(){$('#v').innerHTML=({timer:vTm,cal:vCal,st:vSt,data:vDt})[tab]();document.querySelectorAll('nav button').forEach(b=>b.className=b.dataset.v==tab?'on':'');
 if(tab=='cal'&&C.m!='month'){const g=$('#gb');if(g)g.scrollTop=(ky(C.d)==ky(new Date)?Math.max(0,new Date().getHours()-1):7)*48}ui()}
 if('serviceWorker'in navigator&&location.protocol.startsWith('http'))navigator.serviceWorker.register('sw.js');
-R();
+R();if(Y.token)setTimeout(()=>sync(1),800);
 </script></body></html>
